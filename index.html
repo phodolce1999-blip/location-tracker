@@ -2,7 +2,15 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="LocationTracker" />
+  <meta name="theme-color" content="#0b1220" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon.png" />
   <title>LocationTracker — Theo dõi vị trí</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
@@ -203,7 +211,22 @@
     .promo-cta h3 { font-size: 17px; }
     .promo-cta p { font-size: 13px; opacity: 0.92; }
     .promo-cta .btn { background: #ffffff; color: #007aff; }
-  </style>
+  
+    /* iOS fullscreen (Thêm vào Màn hình chính) — safe-area insets */
+    html { background: #0b1220; }
+    .topbar {
+      padding-top: calc(12px + env(safe-area-inset-top));
+      padding-left: calc(14px + env(safe-area-inset-left));
+      padding-right: calc(14px + env(safe-area-inset-right));
+    }
+    #loginScreen {
+      padding-top: calc(24px + env(safe-area-inset-top));
+      padding-bottom: calc(24px + env(safe-area-inset-bottom));
+    }
+    #promoScreen {
+      padding-top: calc(24px + env(safe-area-inset-top));
+    }
+</style>
 </head>
 <body>
 
