@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>LocationTracker — Theo dõi vị trí</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f5f5f7;
+      color: #1d1d1f;
+      min-height: 100dvh;
+    }
+    .screen { display: none; min-height: 100dvh; flex-direction: column; }
+    .screen.active { display: flex; }
+
+    /* Màn hình đăng nhập */
+    #loginScreen {
+      justify-content: center;
+      padding: 24px 20px;
+      background: linear-gradient(160deg, #eff6ff 0%, #f5f5f7 55%, #ffffff 100%);
+    }
+    .login-card {
+      width: 100%;
+      max-width: 400px;
+      margin: 0 auto;
+      background: #ffffff;
+      border-radius: 20px;
+      padding: 28px 22px;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 8px;
+    }
+    .brand-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      background: #007aff;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      font-weight: 700;
+    }
+    .brand h1 { font-size: 22px; font-weight: 700; }
+    .brand p { font-size: 13px; color: #6e6e73; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 13px; font-weight: 600; color: #3a3a3c; }
+    .field input {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid #d2d2d7;
+      border-radius: 12px;
+      font-size: 15px;
+      outline: none;
+    }
+    .field input:focus { border-color: #007aff; }
+    .btn {
+      padding: 12px 14px;
+      border: none;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+    }
+    .btn-primary { background: #007aff; color: #ffffff; }
+    .btn-danger { background: #ff3b30; color: #ffffff; }
+    .btn-secondary { background: #e5e5ea; color: #1d1d1f; }
+    .btn-outline { background: transparent; border: 1px solid #d2d2d7; color: #1d1d1f; }
+    .login-note { font-size: 12px; color: #8e8e93; text-align: center; }
+
+    /* Màn hình bản đồ theo dõi */
+    #appScreen { height: 100dvh; }
+    .topbar {
+      padding: 12px 14px;
+      background: #ffffff;
+      border-bottom: 1px solid #e5e5ea;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .topbar-left h2 { font-size: 16px; font-weight: 700; }
+    .topbar-left small { font-size: 12px; color: #6e6e73; }
+    .topbar-right { display: flex; align-items: center; gap: 6px; }
+    .pill {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #f2f2f7;
+      color: #6e6e73;
+      font-weight: 600;
+    }
+    .pill.live { background: #dcfce7; color: #15803d; }
+    .mini-btn {
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 8px;
+      border: 1px solid #e5e5ea;
+      background: #ffffff;
+      color: #1d1d1f;
+      cursor: pointer;
+    }
+    #map { flex: 1; min-height: 42vh; width: 100%; }
+    .panel {
+      background: #ffffff;
+      border-top: 1px solid #e5e5ea;
+      padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 45vh;
+    }
+    .coords {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      background: #f5f5f7;
+      padding: 10px;
+      border-radius: 12px;
+    }
+    .coords span { display: block; font-size: 11px; color: #6e6e73; margin-bottom: 2px; }
+    .coords strong { font-size: 13px; font-variant-numeric: tabular-nums; }
+    .actions { display: flex; gap: 8px; }
+    .actions .btn { flex: 1; padding: 10px; font-size: 14px; }
+    #stopBtn { display: none; }
+    #clearBtn { flex: 0.55; }
+    .sub-actions { display: flex; justify-content: space-between; align-items: center; }
+    .log-title { font-size: 12px; font-weight: 600; color: #6e6e73; }
+    #logList {
+      list-style: none;
+      overflow-y: auto;
+      max-height: 115px;
+      font-size: 12px;
+      border-top: 1px solid #f0f0f2;
+    }
+    #logList li {
+      padding: 6px 0;
+      border-bottom: 1px solid #f0f0f2;
+      display: flex;
+      justify-content: space-between;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Màn hình quảng bá & giới thiệu ứng dụng */
+    #promoScreen {
+      background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+      color: #ffffff;
+      padding: 24px 18px calc(24px + env(safe-area-inset-bottom));
+      gap: 18px;
+    }
+    .promo-wrap {
+      width: 100%;
+      max-width: 440px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .promo-badge {
+      align-self: flex-start;
+      background: rgba(56, 189, 248, 0.18);
+      color: #38bdf8;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .promo-hero h1 { font-size: 26px; line-height: 1.25; margin-bottom: 8px; }
+    .promo-hero p { font-size: 14px; color: #cbd5e1; line-height: 1.5; }
+    .feature-list { display: flex; flex-direction: column; gap: 12px; }
+    .feature-card {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      padding: 16px;
+    }
+    .feature-card h3 { font-size: 16px; margin-bottom: 6px; color: #ffffff; }
+    .feature-card p { font-size: 13px; color: #cbd5e1; line-height: 1.45; }
+    .promo-cta {
+      background: #007aff;
+      color: #ffffff;
+      border-radius: 16px;
+      padding: 18px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .promo-cta h3 { font-size: 17px; }
+    .promo-cta p { font-size: 13px; opacity: 0.92; }
+    .promo-cta .btn { background: #ffffff; color: #007aff; }
+  </style>
+</head>
+<body>
+
+  <section id="loginScreen" class="screen active">
+    <div class="login-card">
+      <div class="brand">
+        <div class="brand-icon">📍</div>
+        <h1>LocationTracker</h1>
+        <p>Theo dõi vị trí thời gian thực & lưu lộ trình trên iPhone</p>
+      </div>
+
+      <div class="field">
+        <label for="emailInput">Tài khoản / Email</label>
+        <input id="emailInput" type="email" value="rin.dior@example.com" placeholder="Nhập email của bạn" />
+      </div>
+
+      <div class="field">
+        <label for="passInput">Mật khẩu</label>
+        <input id="passInput" type="password" value="12345678" placeholder="Nhập mật khẩu" />
+      </div>
+
+      <button id="loginBtn" class="btn btn-primary">Đăng nhập</button>
+      <button id="openPromoFromLoginBtn" class="btn btn-outline">Xem giới thiệu tính năng</button>
+      <p class="login-note">Bản demo cục bộ trên trình duyệt — dữ liệu chỉ lưu ngay trên máy của bạn.</p>
+    </div>
+  </section>
+
+  <section id="appScreen" class="screen">
+    <div class="topbar">
+      <div class="topbar-left">
+        <h2>Theo dõi vị trí</h2>
+        <small id="userLabel">rin.dior@example.com</small>
+      </div>
+      <div class="topbar-right">
+        <span id="status" class="pill">Chưa theo dõi</span>
+        <button id="toPromoBtn" class="mini-btn">Giới thiệu</button>
+        <button id="logoutBtn" class="mini-btn">Thoát</button>
+      </div>
+    </div>
+
+    <div id="map"></div>
+
+    <div class="panel">
+      <div class="coords">
+        <div><span>Vĩ độ</span><strong id="lat">--</strong></div>
+        <div><span>Kinh độ</span><strong id="lng">--</strong></div>
+        <div><span>Độ chính xác</span><strong id="acc">--</strong></div>
+      </div>
+
+      <div class="actions">
+        <button id="startBtn" class="btn btn-primary">Bắt đầu theo dõi</button>
+        <button id="stopBtn" class="btn btn-danger">Dừng theo dõi</button>
+        <button id="clearBtn" class="btn btn-secondary">Xóa</button>
+      </div>
+
+      <div class="sub-actions">
+        <div class="log-title">Lịch sử điểm vị trí (<span id="count">0</span>)</div>
+        <button id="sampleBtn" class="mini-btn">Chạy thử điểm mẫu</button>
+      </div>
+      <ul id="logList"></ul>
+    </div>
+  </section>
+
+  <section id="promoScreen" class="screen">
+    <div class="promo-wrap">
+      <span class="promo-badge">LOCATIONTRACKER CHO IPHONE</span>
+      <div class="promo-hero">
+        <h1>Theo dõi vị trí trực quan, gọn nhẹ trong lòng bàn tay</h1>
+        <p>Mở ngay trên Safari iPhone hoặc cài bản iOS gốc để xem vị trí hiện tại, độ chính xác GPS và lưu toàn bộ lộ trình di chuyển.</p>
+      </div>
+
+      <div class="feature-list">
+        <div class="feature-card">
+          <h3>1. Theo dõi thời gian thực</h3>
+          <p>Hiển thị chấm vị trí, vòng sai số GPS và vẽ đường di chuyển trực tiếp trên bản đồ OpenStreetMap sắc nét.</p>
+        </div>
+        <div class="feature-card">
+          <h3>2. Tự động lưu lịch sử lộ trình</h3>
+          <p>Mỗi điểm tọa độ được ghi kèm thời gian và độ chính xác ngay trong bộ nhớ máy, dễ dàng xem lại hoặc xóa bất cứ lúc nào.</p>
+        </div>
+        <div class="feature-card">
+          <h3>3. Giao diện tiếng Việt 100%</h3>
+          <p>Thiết kế tối giản cho màn hình điện thoại: đăng nhập nhanh, một chạm để bắt đầu hoặc dừng theo dõi.</p>
+        </div>
+      </div>
+
+      <div class="promo-cta">
+        <h3>Sẵn sàng trải nghiệm ngay?</h3>
+        <p>Quay lại bản đồ để bật GPS trực tiếp hoặc chạy thử lộ trình mẫu.</p>
+        <button id="backToAppBtn" class="btn">Mở bản đồ theo dõi ngay</button>
+      </div>
+    </div>
+  </section>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const STORAGE_KEY = "rin_location_tracker_trail_v1";
+    const loginScreen = document.getElementById("loginScreen");
+    const appScreen = document.getElementById("appScreen");
+    const promoScreen = document.getElementById("promoScreen");
+
+    const emailInput = document.getElementById("emailInput");
+    const userLabel = document.getElementById("userLabel");
+    const statusEl = document.getElementById("status");
+    const latEl = document.getElementById("lat");
+    const lngEl = document.getElementById("lng");
+    const accEl = document.getElementById("acc");
+    const countEl = document.getElementById("count");
+    const logListEl = document.getElementById("logList");
+
+    const loginBtn = document.getElementById("loginBtn");
+    const openPromoFromLoginBtn = document.getElementById("openPromoFromLoginBtn");
+    const toPromoBtn = document.getElementById("toPromoBtn");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const backToAppBtn = document.getElementById("backToAppBtn");
+    const startBtn = document.getElementById("startBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const sampleBtn = document.getElementById("sampleBtn");
+
+    let map = null;
+    let marker = null;
+    let accuracyCircle = null;
+    let polyline = null;
+    let watchId = null;
+    let sampleTimer = null;
+    let trail = [];
+
+    function showScreen(target) {
+      [loginScreen, appScreen, promoScreen].forEach((s) => s.classList.remove("active"));
+      target.classList.add("active");
+      if (target === appScreen) {
+        initMapIfNeeded();
+        setTimeout(() => map && map.invalidateSize(), 120);
+      }
+    }
+
+    function initMapIfNeeded() {
+      if (map) return;
+      map = L.map("map").setView([10.7769, 106.7009], 14);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap"
+      }).addTo(map);
+      polyline = L.polyline([], { color: "#007aff", weight: 4 }).addTo(map);
+      loadSavedTrail();
+    }
+
+    function formatTime(date) {
+      return date.toLocaleTimeString("vi-VN", { hour12: false });
+    }
+
+    function saveTrail() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(trail.slice(-50)));
+      } catch (_) {}
+    }
+
+    function renderTrailLog() {
+      logListEl.innerHTML = "";
+      countEl.textContent = trail.length;
+      [...trail].reverse().slice(0, 30).forEach((item) => {
+        const li = document.createElement("li");
+        li.innerHTML = `<span>${item.time}</span><span>${item.lat.toFixed(5)}, ${item.lng.toFixed(5)} (±${Math.round(item.acc)}m)</span>`;
+        logListEl.appendChild(li);
+      });
+    }
+
+    function loadSavedTrail() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed) || parsed.length === 0) return;
+        trail = parsed;
+        polyline.setLatLngs(trail.map((p) => [p.lat, p.lng]));
+        const last = trail[trail.length - 1];
+        updateMapMarker(last.lat, last.lng, last.acc, true);
+        renderTrailLog();
+      } catch (_) {}
+    }
+
+    function updateMapMarker(latitude, longitude, accuracy, shouldZoom) {
+      const latLng = [latitude, longitude];
+      latEl.textContent = latitude.toFixed(6);
+      lngEl.textContent = longitude.toFixed(6);
+      accEl.textContent = `±${Math.round(accuracy)} m`;
+
+      if (!marker) {
+        marker = L.marker(latLng).addTo(map).bindPopup("Vị trí hiện tại").openPopup();
+        accuracyCircle = L.circle(latLng, {
+          radius: accuracy,
+          color: "#007aff",
+          fillOpacity: 0.14
+        }).addTo(map);
+        map.setView(latLng, 16);
+      } else {
+        marker.setLatLng(latLng);
+        accuracyCircle.setLatLng(latLng).setRadius(accuracy);
+        if (shouldZoom) map.setView(latLng, 16);
+        else map.panTo(latLng);
+      }
+    }
+
+    function recordPoint(latitude, longitude, accuracy) {
+      updateMapMarker(latitude, longitude, accuracy, trail.length === 0);
+      trail.push({
+        lat: latitude,
+        lng: longitude,
+        acc: accuracy,
+        time: formatTime(new Date())
+      });
+      polyline.setLatLngs(trail.map((p) => [p.lat, p.lng]));
+      renderTrailLog();
+      saveTrail();
+    }
+
+    function setTrackingUI(active, label) {
+      statusEl.textContent = label;
+      statusEl.classList.toggle("live", active);
+      startBtn.style.display = active ? "none" : "block";
+      stopBtn.style.display = active ? "block" : "none";
+    }
+
+    function startTracking() {
+      stopSample();
+      if (!("geolocation" in navigator)) {
+        setTrackingUI(false, "Trình duyệt không hỗ trợ GPS");
+        return;
+      }
+      setTrackingUI(true, "Đang xin quyền...");
+      watchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          setTrackingUI(true, "Đang theo dõi");
+          recordPoint(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
+        },
+        (err) => {
+          const msg = {
+            1: "Đã từ chối quyền vị trí",
+            2: "Không tìm thấy tín hiệu GPS",
+            3: "Hết thời gian chờ GPS"
+          }[err.code] || err.message;
+          stopTracking(msg);
+        },
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+      );
+    }
+
+    function stopTracking(label = "Đã dừng") {
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+      }
+      stopSample();
+      setTrackingUI(false, label);
+    }
+
+    function stopSample() {
+      if (sampleTimer) {
+        clearInterval(sampleTimer);
+        sampleTimer = null;
+      }
+    }
+
+    function runSampleRoute() {
+      stopTracking("Mô phỏng TP.HCM");
+      const points = [
+        [10.77365, 106.69820, 18],
+        [10.77480, 106.69910, 15],
+        [10.77595, 106.70012, 14],
+        [10.77689, 106.70090, 12]
+      ];
+      let idx = 0;
+      setTrackingUI(true, "Đang chạy mẫu");
+      recordPoint(...points[idx++]);
+      sampleTimer = setInterval(() => {
+        if (idx >= points.length) {
+          stopSample();
+          setTrackingUI(false, "Xong lộ trình mẫu");
+          return;
+        }
+        recordPoint(...points[idx++]);
+      }, 1500);
+    }
+
+    function clearTrail() {
+      trail = [];
+      if (polyline) polyline.setLatLngs([]);
+      localStorage.removeItem(STORAGE_KEY);
+      renderTrailLog();
+      latEl.textContent = "--";
+      lngEl.textContent = "--";
+      accEl.textContent = "--";
+    }
+
+    loginBtn.addEventListener("click", () => {
+      userLabel.textContent = emailInput.value.trim() || "rin.dior@example.com";
+      showScreen(appScreen);
+    });
+    openPromoFromLoginBtn.addEventListener("click", () => showScreen(promoScreen));
+    toPromoBtn.addEventListener("click", () => showScreen(promoScreen));
+    backToAppBtn.addEventListener("click", () => showScreen(appScreen));
+    logoutBtn.addEventListener("click", () => {
+      stopTracking("Chưa theo dõi");
+      showScreen(loginScreen);
+    });
+    startBtn.addEventListener("click", startTracking);
+    stopBtn.addEventListener("click", () => stopTracking("Đã dừng"));
+    clearBtn.addEventListener("click", clearTrail);
+    sampleBtn.addEventListener("click", runSampleRoute);
+  </script>
+</body>
+</html>
